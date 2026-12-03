@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ParkFlow - Smart Parking</title>
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.913), transparent 36%),
+    radial-gradient(circle at 85% 85%, rgba(100, 125, 118, 0.18), transparent 45%),
+    linear-gradient(160deg, #9ca4a2 0%, #939b99 55%, #989e9d 100%);
+  font-family: Inter, Arial, sans-serif;
+  color: #ffffff;
+}
+
+.glass {
+  background: rgba(31, 43, 40, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 22px;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+}
+
+.slot {
+  min-height: 135px;
+  background: rgba(16, 24, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 17px;
+  padding: 15px;
+  transition: .25s;
+  cursor: pointer;
+  text-align: left;
+  color: #ffffff;
+}
+
+.slot:not(:disabled):hover {
+  transform: translateY(-3px);
+  border-color: #f97316;
+  background: rgba(45, 61, 57, 0.85);
+}
+
+.slot.selected {
+  background: rgba(249, 115, 22, 0.18);
+  border: 2px solid #f97316;
+  box-shadow: 0 0 22px rgba(249, 115, 22, 0.22);
+}
+
+.slot.reserved {
+  background: rgba(127, 29, 29, 0.22);
+  border-color: rgba(251, 146, 60, 0.35);
+  cursor: not-allowed;
+}
+
+.field {
+  width: 100%;
+  background: rgba(16, 24, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  padding: 13px 14px;
+  color: #ffffff;
+  outline: none;
+  transition: .2s;
+}
+
+.field:focus {
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+}
+
+.field::placeholder { color: #c7c8c9; }
+
+.primary-btn {
+  background: linear-gradient(100deg, #f97316, #ea580c);
+  color: #ffffff;
+  font-weight: 800;
+  transition: .2s;
+  box-shadow: 0 10px 25px rgba(249, 115, 22, 0.28);
+}
+
+.primary-btn:hover {
+  background: linear-gradient(100deg, #fb923c, #f97316);
+  transform: translateY(-2px);
+}
+
+.stat-card {
+  background: rgba(45, 61, 57, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+}
+
+#alertBox { display: none; }
+#alertBox.show { display: block; }
+
+@media(max-width:640px) {
+  .slot { min-height: 115px; padding: 11px; }
+}
+</style>
+</head>
+
+<body class="min-h-screen text-white">
+
+<!-- Background Glow -->
+<div class="fixed -top-40 -left-40 w-96 h-96 bg-orange-500/15 blur-[120px] pointer-events-none"></div>
+<div class="fixed bottom-0 right-0 w-96 h-96 bg-orange-600/10 blur-[120px] pointer-events-none"></div>
+
+<div class="relative z-10 max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+<!-- HEADER -->
+<header class="glass px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+
+  <div class="flex items-center gap-3">
+    <div class="w-12 h-12 rounded-2xl bg-orange-500 flex items-center justify-center text-2xl text-white shadow-lg shadow-orange-500/25">
+      🚘
+    </div>
+
+    <div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-white">Park<span class="text-orange-500">Flow</span></h1>
+      <p class="text-xs text-slate-200/80">
+        Welcome back, <span id="driverWelcomeName" class="text-orange-400 font-bold">Driver</span>
+      </p>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-3">
+    <div class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-500/15 border border-orange-400/35 text-orange-300 text-xs font-bold">
+      <span class="w-2 h-2 rounded-full bg-orange-400 animate-pulse"></span>
+      Smart Bay Active
+    </div>
+
+    <button onclick="logoutUser()" class="px-4 py-2 rounded-xl border border-orange-400/35 bg-white/5 text-white text-xs font-bold hover:bg-orange-500/20 cursor-pointer transition">
+      Logout ↗
+    </button>
+  </div>
+
+</header>
+
+<!-- ALERT -->
+<div id="alertBox" class="rounded-xl px-5 py-4 text-sm font-semibold border"></div>
+
+<!-- STATS -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+
+  <div class="stat-card p-4">
+    <div class="flex justify-between items-center">
+      <span class="text-xs text-white/80 font-semibold">Total Parking Slots</span>
+      <span class="text-xl">🅿️</span>
+    </div>
+    <h2 class="text-2xl font-extrabold text-white mt-2" id="totalSlots">08</h2>
+    <p class="text-[10px] text-orange-300/85 mt-1" id="selectedCarParkSub">Central Parking Tower</p>
+  </div>
+
+  <div class="stat-card p-4">
+    <div class="flex justify-between items-center">
+      <span class="text-xs text-white/80 font-semibold">Available Slots</span>
+      <span class="text-xl">🟠</span>
+    </div>
+    <h2 class="text-2xl font-extrabold text-orange-400 mt-2" id="availableSlots">08</h2>
+    <p class="text-[10px] text-white/75 mt-1">Ready for reservation</p>
+  </div>
+
+  <div class="stat-card p-4">
+    <div class="flex justify-between items-center">
+      <span class="text-xs text-white/80 font-semibold">Reserved Slots</span>
+      <span class="text-xl">🔒</span>
+    </div>
+    <h2 class="text-2xl font-extrabold text-white mt-2" id="reservedSlots">00</h2>
+    <p class="text-[10px] text-white/75 mt-1">Currently booked</p>
+  </div>
+
+  <div class="stat-card p-4">
+    <div class="flex justify-between items-center">
+      <span class="text-xs text-white/80 font-semibold">Parking Levels</span>
+      <span class="text-xl">🏢</span>
+    </div>
+    <h2 class="text-2xl font-extrabold text-orange-400 mt-2">04</h2>
+    <p class="text-[10px] text-white/75 mt-1">Multiple parking floors</p>
+  </div>
+
+</section>
+
+<!-- MAIN CONTENT -->
+<main class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+<!-- PARKING SECTION -->
+<section class="xl:col-span-8 glass p-5 sm:p-6">
+
+  <!-- LOGIN-GATED CAR PARK SELECTOR -->
+  <div id="carParkBox" class="hidden mb-6 p-4 rounded-2xl bg-[#101816]/85 border border-orange-400/30">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <label for="carParkSelect" class="text-xs font-extrabold text-orange-300 tracking-wide">
+        🅿️ SELECT CAR PARK (AVAILABLE AFTER LOGIN)
+      </label>
+      <span class="text-[11px] text-white/70">Active: <strong id="activeCarParkBadge" class="text-orange-400">City Center Car Park</strong></span>
+    </div>
+
+    <select id="carParkSelect" onchange="changeCarPark(this.value)" class="field">
+      <option value="City Center Car Park">City Center Car Park</option>
+      <option value="Central Parking Hub">Central Parking Hub</option>
+      <option value="Main Street Car Park">Main Street Car Park</option>
+    </select>
+  </div>
+
+  <div class="flex flex-wrap justify-between items-center gap-3 mb-5">
+
+    <div>
+      <h2 class="text-lg font-extrabold text-white">Select a Parking Slot</h2>
+      <p class="text-xs text-slate-200/80 mt-1">Choose your preferred available parking bay</p>
+    </div>
+
+    <div class="flex items-center gap-4 text-xs font-semibold">
+      <span class="flex items-center gap-2 text-orange-300">
+        <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+        Available
+      </span>
+      <span class="flex items-center gap-2 text-white/80">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+        Reserved
+      </span>
+    </div>
+
+  </div>
+
+  <!-- LEVEL SELECT -->
+  <div class="flex flex-wrap gap-2 mb-6">
+    <button type="button" class="level-btn px-5 py-2 rounded-xl bg-orange-500 text-white text-xs font-extrabold cursor-pointer shadow-md shadow-orange-500/20" onclick="changeLevel(1,this)">Level 1</button>
+    <button type="button" class="level-btn px-5 py-2 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/15 cursor-pointer transition" onclick="changeLevel(2,this)">Level 2</button>
+    <button type="button" class="level-btn px-5 py-2 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/15 cursor-pointer transition" onclick="changeLevel(3,this)">Level 3</button>
+    <button type="button" class="level-btn px-5 py-2 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/15 cursor-pointer transition" onclick="changeLevel(4,this)">Level 4</button>
+  </div>
+
+  <div class="flex justify-between items-center mb-4">
+    <h3 class="text-sm font-bold text-white">Parking Floor Plan</h3>
+    <span class="text-xs font-bold text-orange-400" id="currentLevelLabel">LEVEL 01</span>
+  </div>
+
+  <!-- PARKING GRID -->
+  <div class="bg-[#101816]/85 border border-white/10 rounded-2xl p-4 sm:p-5">
+
+    <div class="flex items-center justify-center gap-2 text-[10px] tracking-[3px] text-white/60 mb-4 font-semibold">
+      <span>←</span> PARKING AREA <span>→</span>
+    </div>
+
+    <div id="slotsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+    <div class="flex items-center gap-3 my-5">
+      <div class="h-px bg-white/15 flex-1"></div>
+      <span class="text-[10px] tracking-[3px] text-orange-300/85 font-bold">DRIVING LANE</span>
+      <div class="h-px bg-white/15 flex-1"></div>
+    </div>
+
+    <div class="flex justify-center items-center gap-2 text-orange-400 text-xl">
+      <span>↑</span>
+      <span>↑</span>
+      <span>↑</span>
+      <span>↑</span>
+    </div>
+
+  </div>
+
+  <!-- INFO -->
+  <div class="mt-5 p-4 rounded-xl bg-orange-500/10 border border-orange-400/25 flex items-center gap-3">
+    <span class="text-2xl">💡</span>
+    <div>
+      <p class="text-xs font-extrabold text-orange-300">How to reserve?</p>
+      <p class="text-[11px] text-white/80 mt-1">Select an available parking slot, enter your vehicle details, choose payment option, and confirm.</p>
+    </div>
+  </div>
+
+</section>
+
+<!-- RIGHT SIDE -->
+<section class="xl:col-span-4 space-y-5">
+
+  <!-- BOOKING FORM -->
+  <div class="glass p-5 sm:p-6">
+
+    <div class="flex items-center gap-3 mb-5">
+      <div class="w-10 h-10 rounded-xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center text-xl">📋</div>
+      <div>
+        <h2 class="text-lg font-extrabold text-white">Reserve Your Bay</h2>
+        <p class="text-[11px] text-white/75">Complete your booking & payment details</p>
+      </div>
+    </div>
+
+    <form id="bookingForm" class="space-y-4">
+
+      <div>
+        <label class="block text-xs text-white font-bold mb-2">Selected Parking Slot</label>
+        <input id="selectedSlotInput" class="field border-orange-400/40 text-orange-300 font-extrabold" readonly placeholder="Select a parking slot" required>
+      </div>
+
+      <div>
+        <label class="block text-xs text-white font-bold mb-2">Driver Name</label>
+        <input type="text" id="driverName" class="field" placeholder="Enter your name" required>
+      </div>
+
+      <div>
+        <label class="block text-xs text-white font-bold mb-2">Vehicle Number</label>
+        <input type="text" id="vehicleNumber" class="field uppercase" placeholder="e.g. WP CA-4521" required>
+      </div>
+
+      <div>
+        <label class="block text-xs text-white font-bold mb-2">Booking Date</label>
+        <input type="date" id="bookingDate" class="field" required>
+      </div>
+
+      <div>
+        <label class="block text-xs text-white font-bold mb-2">Arrival Time</label>
+        <select id="bookingTime" class="field" required>
+          <option value="">Select arrival time</option>
+          <option>06:00 AM</option>
+          <option>07:00 AM</option>
+          <option>08:00 AM</option>
+          <option>09:00 AM</option>
+          <option>10:00 AM</option>
+          <option>11:00 AM</option>
+          <option>12:00 PM</option>
+          <option>01:00 PM</option>
+          <option>02:00 PM</option>
+          <option>03:00 PM</option>
+          <option>04:00 PM</option>
+          <option>05:00 PM</option>
+        </select>
+      </div>
+
+      <!-- PAYMENT METHOD SELECTOR -->
+      <div>
+        <label class="block text-xs text-white font-bold mb-2">Payment Option</label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            id="optCardBtn"
+            onclick="setPaymentMethod('card')"
+            class="p-3 rounded-xl border border-orange-400 bg-orange-500/20 text-left transition cursor-pointer"
+          >
+            <p class="text-xs font-extrabold text-orange-300">💳 Card Payment</p>
+            <p class="text-[10px] text-white/75 mt-0.5">Pay online now</p>
+          </button>
+
+          <button
+            type="button"
+            id="optSlipBtn"
+            onclick="setPaymentMethod('slip')"
+            class="p-3 rounded-xl border border-white/12 bg-[#101816]/85 text-left transition cursor-pointer"
+          >
+            <p class="text-xs font-extrabold text-white">🧾 Park & Get Slip</p>
+            <p class="text-[10px] text-white/75 mt-0.5">Pay at park arrival</p>
+          </button>
+        </div>
+      </div>
+
+      <!-- CARD PAYMENT DETAILS -->
+      <div id="cardDetailsBox" class="p-4 rounded-2xl bg-[#101816]/85 border border-orange-400/25 space-y-3">
+        <p class="text-[11px] font-extrabold text-orange-400 tracking-wide">CARD PAYMENT DETAILS</p>
+
+        <div>
+          <label for="cardNumber" class="block text-[11px] text-white font-bold mb-1.5">Card Number</label>
+          <input
+            type="text"
+            id="cardNumber"
+            inputmode="numeric"
+            maxlength="19"
+            placeholder="1234 5678 9012 3456"
+            class="field font-mono text-sm"
+            required
+          >
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="cardExpiry" class="block text-[11px] text-white font-bold mb-1.5">Expiry (MM/YY)</label>
+            <input
+              type="text"
+              id="cardExpiry"
+              inputmode="numeric"
+              maxlength="5"
+              placeholder="08/29"
+              class="field font-mono text-sm"
+              required
+            >
+          </div>
+          <div>
+            <label for="cardCvv" class="block text-[11px] text-white font-bold mb-1.5">CVV</label>
+            <input
+              type="password"
+              id="cardCvv"
+              inputmode="numeric"
+              maxlength="4"
+              placeholder="123"
+              class="field font-mono text-sm"
+              required
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- SLIP NOTE -->
+      <div id="slipNoteBox" class="hidden p-3.5 rounded-xl bg-orange-500/15 border border-orange-400/35 text-xs text-white font-medium">
+        Pay at the parking counter upon arrival and collect your printed slip.
+      </div>
+
+      <div class="border-t border-white/10 pt-4">
+        <div class="flex justify-between items-center mb-4">
+          <span class="text-xs text-white/80 font-semibold">Estimated Parking Fee</span>
+          <span class="text-xl font-extrabold text-orange-400">Rs. 500.00</span>
+        </div>
+
+        <button type="submit" class="primary-btn w-full py-3.5 rounded-xl text-sm cursor-pointer">
+          Confirm Reservation →
+        </button>
+      </div>
+
+    </form>
+
+  </div>
+
+  <!-- ACTIVE PASS -->
+  <div id="activePassCard" class="hidden glass p-5 border border-orange-400/40">
+
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <p class="text-xs font-extrabold text-orange-400 tracking-wider">ACTIVE PARKING PASS</p>
+        <p class="text-[10px] text-white/75 mt-1">Your reservation details</p>
+      </div>
+      <span class="text-2xl">🎫</span>
+    </div>
+
+    <div class="bg-[#101816]/90 border border-white/10 rounded-xl p-4 mb-4">
+      <p class="text-[10px] text-white/65 font-bold mb-1">PASS CODE</p>
+      <h3 id="passCodeBadge" class="text-xl font-extrabold text-orange-400"></h3>
+      <div id="activePassDetails" class="mt-4 space-y-2 text-xs text-white"></div>
+    </div>
+
+    <button type="button" onclick="releaseCurrentSlot()" class="w-full py-3 rounded-xl border border-orange-400/40 bg-orange-500/10 text-white text-xs font-extrabold hover:bg-orange-500/20 cursor-pointer transition">
+      Release Parking Slot
+    </button>
+
+  </div>
+
+  <!-- GUIDANCE CARD -->
+  <div class="glass p-5 overflow-hidden relative">
+    <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-orange-500/15 blur-2xl"></div>
+
+    <div class="relative">
+      <div class="flex items-center justify-between">
+        <div>
+          <p class="text-xs font-extrabold text-white">SMART PARKING GUIDE</p>
+          <p class="text-[10px] text-white/70 mt-1">Your selected floor</p>
+        </div>
+        <span class="text-2xl">🧭</span>
+      </div>
+
+      <div class="flex items-center gap-4 mt-5">
+        <div class="text-4xl text-orange-400">↰</div>
+        <div>
+          <p class="text-2xl font-extrabold text-white">200m</p>
+          <p class="text-xs text-orange-300 font-semibold">Parking Level <span id="guideLevel">1</span></p>
+        </div>
+      </div>
+
+      <div class="mt-5 rounded-xl bg-[#101816]/85 border border-white/10 p-4 flex justify-around text-center">
+        <div>
+          <p class="text-xl">🚗</p>
+          <p class="text-[10px] text-white/80 mt-1">Drive safely</p>
+        </div>
+        <div>
+          <p class="text-xl">🅿️</p>
+          <p class="text-[10px] text-orange-300 font-semibold mt-1">Find your bay</p>
+        </div>
+        <div>
+          <p class="text-xl">✓</p>
+          <p class="text-[10px] text-white/80 mt-1">Park vehicle</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</section>
+</main>
+
+<footer class="text-center text-[10px] text-white/60 py-4">
+  © 2026 ParkFlow Smart Parking System. All rights reserved.
+</footer>
+
+</div>
+
+<script>
+const ALL_SLOTS = [
+  'A-01','A-02','A-03','A-04',
+  'B-01','B-02','B-03','B-04'
+];
+
+const BOOKINGS_KEY = 'parkflow_bookings';
+
+let currentLevel = 1;
+let chosenSlot = '';
+let paymentMethod = 'card';
+
+const loggedUser = JSON.parse(
+  localStorage.getItem('parkease_logged_user') ||
+  localStorage.getItem('parkflow_current_user') ||
+  'null'
+);
+
+let selectedCarPark = 'City Center Car Park';
+
+const welcomeName = document.getElementById('driverWelcomeName');
+const driverInput = document.getElementById('driverName');
+const carParkBox = document.getElementById('carParkBox');
+const carParkSelect = document.getElementById('carParkSelect');
+const activeCarParkBadge = document.getElementById('activeCarParkBadge');
+const selectedCarParkSub = document.getElementById('selectedCarParkSub');
+const slotsGrid = document.getElementById('slotsGrid');
+const selectedSlotInput = document.getElementById('selectedSlotInput');
+const alertBox = document.getElementById('alertBox');
+const activePassCard = document.getElementById('activePassCard');
+const passCodeBadge = document.getElementById('passCodeBadge');
+const activePassDetails = document.getElementById('activePassDetails');
+
+const optCardBtn = document.getElementById('optCardBtn');
+const optSlipBtn = document.getElementById('optSlipBtn');
+const cardDetailsBox = document.getElementById('cardDetailsBox');
+const slipNoteBox = document.getElementById('slipNoteBox');
+const cardNumberInput = document.getElementById('cardNumber');
+const cardExpiryInput = document.getElementById('cardExpiry');
+const cardCvvInput = document.getElementById('cardCvv');
+
+// Show car park selector only after user login
+function applyLoginState(userObj) {
+  const isLoggedIn = Boolean(userObj && (userObj.name || userObj.email || userObj.loggedIn));
+  if (isLoggedIn) {
+    welcomeName.textContent = userObj.name || 'Driver';
+    driverInput.value = userObj.name || '';
+    carParkBox.classList.remove('hidden');
+    selectedCarParkSub.textContent = selectedCarPark;
+    activeCarParkBadge.textContent = selectedCarPark;
+  } else {
+    carParkBox.classList.add('hidden');
+  }
+}
+
+// Optional helper if another script triggers login dynamically
+function onUserLoggedIn(userOrName) {
+  const userObj = typeof userOrName === 'string' ? { name: userOrName, loggedIn: true } : { ...userOrName, loggedIn: true };
+  localStorage.setItem('parkflow_current_user', JSON.stringify(userObj));
+  applyLoginState(userObj);
+}
+
+applyLoginState(loggedUser);
+
+function changeCarPark(parkName) {
+  selectedCarPark = parkName || 'City Center Car Park';
+  chosenSlot = '';
+  selectedSlotInput.value = '';
+  activeCarParkBadge.textContent = selectedCarPark;
+  selectedCarParkSub.textContent = selectedCarPark;
+  renderSlots();
+}
+
+function logoutUser() {
+  localStorage.removeItem('parkease_logged_user');
+  localStorage.removeItem('parkflow_current_user');
+  window.location.href = 'Login.html';
+}
+
+// DATE
+const dateInput = document.getElementById('bookingDate');
+const today = new Date();
+const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
+  .toISOString().split('T')[0];
+
+dateInput.min = localDate;
+dateInput.value = localDate;
+
+// PAYMENT METHOD TOGGLE
+function setPaymentMethod(method) {
+  paymentMethod = method;
+  const isCard = method === 'card';
+
+  cardDetailsBox.classList.toggle('hidden', !isCard);
+  slipNoteBox.classList.toggle('hidden', isCard);
+
+  cardNumberInput.required = isCard;
+  cardExpiryInput.required = isCard;
+  cardCvvInput.required = isCard;
+
+  if (isCard) {
+    optCardBtn.className = 'p-3 rounded-xl border border-orange-400 bg-orange-500/20 text-left transition cursor-pointer';
+    optSlipBtn.className = 'p-3 rounded-xl border border-white/12 bg-[#101816]/85 text-left transition cursor-pointer';
+  } else {
+    optSlipBtn.className = 'p-3 rounded-xl border border-orange-400 bg-orange-500/20 text-left transition cursor-pointer';
+    optCardBtn.className = 'p-3 rounded-xl border border-white/12 bg-[#101816]/85 text-left transition cursor-pointer';
+  }
+}
+
+// Format card number with spaces every 4 digits
+cardNumberInput.addEventListener('input', function () {
+  const digits = this.value.replace(/\D/g, '').slice(0, 16);
+  this.value = digits.replace(/(.{4})/g, '$1 ').trim();
+});
+
+// Format expiry as MM/YY
+cardExpiryInput.addEventListener('input', function () {
+  const digits = this.value.replace(/\D/g, '').slice(0, 4);
+  if (digits.length > 2) {
+    this.value = digits.slice(0, 2) + '/' + digits.slice(2);
+  } else {
+    this.value = digits;
+  }
+});
+
+// GET BOOKINGS
+function getBookings() {
+  try {
+    return JSON.parse(localStorage.getItem(BOOKINGS_KEY) || '[]');
+  } catch (error) {
+    return [];
+  }
+}
+
+// SAVE BOOKINGS
+function saveBookings(bookings) {
+  localStorage.setItem(BOOKINGS_KEY, JSON.stringify(bookings));
+}
+
+// ALERT
+function showAlert(message, type = 'success') {
+  alertBox.textContent = message;
+  alertBox.className = 'show rounded-xl px-5 py-4 text-sm font-semibold border';
+
+  if (type === 'success') {
+    alertBox.classList.add(
+      'bg-emerald-500/15',
+      'border-emerald-400/35',
+      'text-emerald-200'
+    );
+  } else {
+    alertBox.classList.add(
+      'bg-orange-500/15',
+      'border-orange-400/45',
+      'text-orange-200'
+    );
+  }
+}
+
+// SLOT SELECTION
+function selectSlot(slotCode) {
+  const bookings = getBookings();
+
+  const taken = bookings.some(b =>
+    b.slot === slotCode &&
+    b.level === currentLevel &&
+    (b.carPark || 'City Center Car Park') === selectedCarPark &&
+    (!b.date || b.date === dateInput.value)
+  );
+
+  if (taken) {
+    showAlert('This parking slot is already reserved.', 'error');
+    return;
+  }
+
+  chosenSlot = slotCode;
+  selectedSlotInput.value = slotCode;
+
+  renderSlots();
+}
+
+// CHANGE LEVEL
+function changeLevel(level, button) {
+  currentLevel = level;
+  chosenSlot = '';
+  selectedSlotInput.value = '';
+
+  document.querySelectorAll('.level-btn').forEach(btn => {
+    btn.className = 'level-btn px-5 py-2 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/15 cursor-pointer transition';
+  });
+
+  button.className = 'level-btn px-5 py-2 rounded-xl bg-orange-500 text-white text-xs font-extrabold cursor-pointer shadow-md shadow-orange-500/20';
+
+  document.getElementById('currentLevelLabel').textContent =
+    'LEVEL 0' + level;
+
+  document.getElementById('guideLevel').textContent = level;
+
+  renderSlots();
+}
+
+// RENDER SLOTS
+function renderSlots() {
+  const bookings = getBookings();
+  slotsGrid.innerHTML = '';
+
+  ALL_SLOTS.forEach(slotCode => {
+    const booking = bookings.find(b =>
+      b.slot === slotCode &&
+      b.level === currentLevel &&
+      (b.carPark || 'City Center Car Park') === selectedCarPark &&
+      (!b.date || b.date === dateInput.value)
+    );
+
+    const isReserved = Boolean(booking);
+    const isSelected = chosenSlot === slotCode && !isReserved;
+
+    const btn = document.createElement('button');
+
+    btn.type = 'button';
+    btn.disabled = isReserved;
+
+    btn.className =
+      'slot flex flex-col justify-between ' +
+      (isReserved ? 'reserved' : isSelected ? 'selected' : '');
+
+    if (!isReserved) {
+      btn.onclick = () => selectSlot(slotCode);
+    }
+
+    btn.innerHTML = `
+      <div class="flex justify-between items-center gap-2">
+        <span class="font-extrabold text-sm text-white">${slotCode}</span>
+
+        <span class="text-[10px] font-bold px-2 py-1 rounded-full ${
+          isReserved
+          ? 'bg-rose-500/20 text-rose-200'
+          : isSelected
+          ? 'bg-orange-500 text-white'
+          : 'bg-orange-500/20 text-orange-300'
+        }">
+          ${isReserved ? 'Reserved' : isSelected ? 'Selected' : 'Available'}
+        </span>
+      </div>
+
+      <div class="text-3xl my-3">
+        ${isReserved ? '🔒' : '🚘'}
+      </div>
+
+      <p class="text-[11px] text-white/75">
+        ${isReserved ? 'Veh: ' + booking.vehicleNumber : isSelected ? 'Bay Selected ✓' : 'Tap to select bay'}
+      </p>
+    `;
+
+    slotsGrid.appendChild(btn);
+  });
+
+  updateStats();
+}
+
+// UPDATE STATISTICS
+function updateStats() {
+  const bookings = getBookings();
+
+  const levelBookings = bookings.filter(b =>
+    b.level === currentLevel &&
+    (b.carPark || 'City Center Car Park') === selectedCarPark &&
+    (!b.date || b.date === dateInput.value)
+  );
+
+  document.getElementById('totalSlots').textContent =
+    ALL_SLOTS.length.toString().padStart(2,'0');
+
+  document.getElementById('reservedSlots').textContent =
+    levelBookings.length.toString().padStart(2,'0');
+
+  document.getElementById('availableSlots').textContent =
+    (ALL_SLOTS.length - levelBookings.length).toString().padStart(2,'0');
+}
+
+// CURRENT USER BOOKING
+function getMyBooking() {
+  const bookings = getBookings();
+
+  if (loggedUser) {
+    return bookings.find(b =>
+      b.userName === loggedUser.name &&
+      b.userName
+    ) || null;
+  }
+
+  return bookings[bookings.length - 1] || null;
+}
+
+// PARKING BAY MAP FOR ACTIVE PASS
+function renderSlotFloorMap(booking) {
+  const activeSlot = booking.slot;
+  const activeLevel = booking.level || 1;
+  const mapImagePath = `Images/slot-map-level-${activeLevel}.png`;
+
+  return `
+    <div class="mt-4 pt-4 border-t border-white/10 space-y-3">
+      <div class="flex items-center justify-between">
+        <p class="text-xs font-extrabold text-orange-400">🅿️ PARKING BAY MAP — LEVEL 0${activeLevel}</p>
+        <span class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-400/35">
+          Park Here: ${activeSlot}
+        </span>
+      </div>
+
+      <div class="rounded-2xl overflow-hidden bg-[#101816]/90 border border-orange-400/25">
+        <img
+          src="${mapImagePath}"
+          alt="Parking map showing bay ${activeSlot} on Level ${activeLevel}"
+          class="w-full h-44 object-cover"
+          onerror="this.style.display='none'; document.getElementById('fallbackSvgMap').classList.remove('hidden');"
+        />
+
+        <div id="fallbackSvgMap" class="hidden p-3">
+          <svg viewBox="0 0 360 150" class="w-full h-36 rounded-xl bg-[#16201e] border border-white/10">
+            <rect x="20" y="62" width="320" height="26" rx="6" fill="#101816" stroke="#475569" />
+            <line x1="35" y1="75" x2="325" y2="75" stroke="#94a3b8" stroke-dasharray="8 6" stroke-width="2" />
+            <text x="180" y="79" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="bold">DRIVING LANE →</text>
+
+            <circle cx="55" cy="118" r="14" fill="#f97316" fill-opacity="0.22" stroke="#f97316" stroke-width="1.5" />
+            <text x="55" y="122" text-anchor="middle" fill="#fdba74" font-size="11" font-weight="bold">CAR</text>
+
+            <path d="M 69 118 L 120 118 L 120 75 L 275 75 L 275 45" fill="none" stroke="#f97316" stroke-width="2.5" stroke-dasharray="5 4" />
+
+            <rect x="240" y="14" width="70" height="28" rx="6" fill="#f97316" fill-opacity="0.25" stroke="#fb923c" stroke-width="2" />
+            <text x="275" y="26" text-anchor="middle" fill="#fed7aa" font-size="9" font-weight="bold">PARK HERE</text>
+            <text x="275" y="37" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="bold">${activeSlot}</text>
+          </svg>
+        </div>
+
+        <div class="px-3.5 py-2.5 bg-[#101816]/85 border-t border-white/10 flex items-center justify-between text-[11px] text-white/85">
+          <span>Car → Lane → <strong class="text-orange-400">Park Here (${activeSlot})</strong></span>
+          <span class="text-orange-300 font-bold">Level 0${activeLevel}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+// ACTIVE PASS
+function renderActivePass() {
+  const myBooking = getMyBooking();
+
+  if (!myBooking) {
+    activePassCard.classList.add('hidden');
+    return;
+  }
+
+  activePassCard.classList.remove('hidden');
+
+  passCodeBadge.textContent = myBooking.passCode;
+
+  activePassDetails.innerHTML = `
+    <p><span class="text-white/65">Car Park:</span>
+    <strong class="text-orange-300">${myBooking.carPark || 'City Center Car Park'}</strong></p>
+
+    <p><span class="text-white/65">Parking Slot:</span>
+    <strong class="text-white">${myBooking.slot}</strong></p>
+
+    <p><span class="text-white/65">Level:</span>
+    <strong class="text-white">${myBooking.level || 1}</strong></p>
+
+    <p><span class="text-white/65">Driver:</span>
+    <strong class="text-white">${myBooking.driverName}</strong></p>
+
+    <p><span class="text-white/65">Vehicle:</span>
+    <strong class="text-white">${myBooking.vehicleNumber}</strong></p>
+
+    <p><span class="text-white/65">Payment:</span>
+    <strong class="text-orange-300">${myBooking.paymentMethod || 'Card Payment'}</strong></p>
+    ${myBooking.cardLast4 ? `<p><span class="text-white/65">Card Ending:</span> <strong class="text-white">•••• ${myBooking.cardLast4}</strong></p>` : ''}
+
+    <p><span class="text-white/65">Date:</span>
+    <strong class="text-white">${myBooking.date || 'Today'}</strong></p>
+
+    <p><span class="text-white/65">Time:</span>
+    <strong class="text-white">${myBooking.time || 'Not specified'}</strong></p>
+
+    ${renderSlotFloorMap(myBooking)}
+  `;
+}
+
+// CONFIRM BOOKING
+document.getElementById('bookingForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+
+  const driverName = driverInput.value.trim();
+
+  const vehicleNumber = document
+    .getElementById('vehicleNumber')
+    .value.trim().toUpperCase();
+
+  const date = dateInput.value;
+
+  const time = document.getElementById('bookingTime').value;
+
+  if (!chosenSlot) {
+    showAlert('Please select an available parking slot.', 'error');
+    return;
+  }
+
+  if (!driverName || !vehicleNumber || !date || !time) {
+    showAlert('Please complete all booking details.', 'error');
+    return;
+  }
+
+  if (date < localDate) {
+    showAlert('Please select a valid booking date.', 'error');
+    return;
+  }
+
+  let cardLast4 = '';
+  let paymentStatus = 'Pending (Pay at Park)';
+
+  if (paymentMethod === 'card') {
+    const rawCardDigits = cardNumberInput.value.replace(/\D/g, '');
+    const expiryVal = cardExpiryInput.value.trim();
+    const cvvVal = cardCvvInput.value.trim();
+
+    if (rawCardDigits.length < 12) {
+      showAlert('කරුණාකර වලංගු Card Number එකක් ඇතුළත් කරන්න.', 'error');
+      return;
+    }
+    if (!/^\d{2}\/\d{2}$/.test(expiryVal)) {
+      showAlert('Expiry date එක MM/YY ආකෘතියෙන් ඇතුළත් කරන්න.', 'error');
+      return;
+    }
+    if (cvvVal.length < 3) {
+      showAlert('කරුණාකර CVV අංකය ඇතුළත් කරන්න.', 'error');
+      return;
+    }
+
+    cardLast4 = rawCardDigits.slice(-4);
+    paymentStatus = 'Paid (Card)';
+  }
+
+  const passCode =
+    'PFL-' + Math.floor(1000 + Math.random() * 9000);
+
+  const bookingPayload = {
+    passCode,
+    carPark: selectedCarPark,
+    slot: chosenSlot,
+    level: currentLevel,
+    driverName,
+    userName: loggedUser ? loggedUser.name : driverName,
+    vehicleNumber,
+    date,
+    time,
+    paymentMethod: paymentMethod === 'card' ? 'Card Payment' : 'Park & Get Slip',
+    paymentStatus,
+    cardLast4,
+    amount: 500.00
+  };
+
+  try {
+    const response = await fetch('http://localhost:5000/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(bookingPayload)
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      showAlert(result.message || 'Booking failed', 'error');
+      return;
+    }
+
+    const updatedBookings = getBookings();
+    updatedBookings.push({ ...bookingPayload, passCode: result.passCode || passCode });
+    saveBookings(updatedBookings);
+
+    chosenSlot = '';
+    selectedSlotInput.value = '';
+
+    document.getElementById('vehicleNumber').value = '';
+    document.getElementById('bookingTime').value = '';
+    cardNumberInput.value = '';
+    cardExpiryInput.value = '';
+    cardCvvInput.value = '';
+
+    showAlert('Reservation confirmed! Pass Code: ' + (result.passCode || passCode));
+    renderSlots();
+    renderActivePass();
+  } catch (err) {
+    showAlert('Backend server එකට connect වෙන්න බැහැ. server.js run වෙනවද බලන්න.', 'error');
+  }
+});
+
+// RELEASE SLOT
+function releaseCurrentSlot() {
+  const myBooking = getMyBooking();
+
+  if (!myBooking) {
+    showAlert('No active reservation found.', 'error');
+    return;
+  }
+
+  if (!confirm('Are you sure you want to release this parking slot?')) {
+    return;
+  }
+
+  const bookings = getBookings().filter(b =>
+    b.passCode !== myBooking.passCode
+  );
+
+  saveBookings(bookings);
+
+  showAlert('Parking slot released successfully!');
+
+  renderSlots();
+  renderActivePass();
+}
+
+renderSlots();
+renderActivePass();
+</script>
+
+</body>
+</html>
