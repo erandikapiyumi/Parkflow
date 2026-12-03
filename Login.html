@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ParkFlow — Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background:
+        radial-gradient(circle at 20% 15%, rgba(249, 115, 22, 0.14), transparent 38%),
+        radial-gradient(circle at 85% 80%, rgba(100, 125, 118, 0.18), transparent 45%),
+        linear-gradient(160deg, #101816 0%, #1c2825 55%, #0d1312 100%);
+      font-family: Inter, system-ui, sans-serif;
+    }
+
+    .ktm-panel {
+      background: rgba(31, 43, 40, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(18px);
+    }
+
+    .ktm-tile {
+      background: rgba(45, 61, 57, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .ktm-input {
+      background: rgba(16, 24, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .ktm-input:focus {
+      outline: none;
+      border-color: #f97316;
+      box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-white flex items-center justify-center p-4 sm:p-6 lg:p-8">
+
+  <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+    <!-- Left Info Panel (No Image) -->
+    <section class="lg:col-span-5 ktm-panel rounded-3xl p-6 sm:p-7 flex flex-col justify-between shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+      <div>
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-orange-500 flex items-center justify-center text-white font-black text-lg shadow-lg shadow-orange-500/25">
+            PF
+          </div>
+          <div>
+            <p class="text-xs uppercase tracking-widest text-orange-400 font-bold">Smart Bay System</p>
+            <h1 class="text-2xl font-extrabold text-white tracking-tight">
+              Park<span class="text-orange-500">Flow</span>
+            </h1>
+          </div>
+        </div>
+
+        <div class="mt-7">
+          <h2 class="text-3xl sm:text-4xl font-black text-white leading-tight">
+            Welcome <span class="text-orange-500">Back</span>
+          </h2>
+          <p class="text-sm text-slate-200/85 mt-2.5">
+            Sign in to reserve parking slots or manage active bays.
+          </p>
+        </div>
+
+        <div class="mt-6 space-y-3">
+          <div class="ktm-tile rounded-2xl p-4 flex items-center justify-between">
+            <span class="text-xs font-bold text-white">Driver Portal</span>
+            <span class="text-xs font-extrabold text-orange-400">Book & Track</span>
+          </div>
+          <div class="ktm-tile rounded-2xl p-4 flex items-center justify-between">
+            <span class="text-xs font-bold text-white">Admin Console</span>
+            <span class="text-xs font-extrabold text-orange-400">Live Control</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 mt-6">
+        <div class="ktm-tile rounded-2xl p-3 text-center">
+          <p class="text-xs font-extrabold text-orange-400">Live</p>
+          <p class="text-[11px] text-white/85 mt-0.5">Slots</p>
+        </div>
+        <div class="ktm-tile rounded-2xl p-3 text-center">
+          <p class="text-xs font-extrabold text-white">Role</p>
+          <p class="text-[11px] text-white/85 mt-0.5">Access</p>
+        </div>
+        <div class="ktm-tile rounded-2xl p-3 text-center">
+          <p class="text-xs font-extrabold text-orange-400">Fast</p>
+          <p class="text-[11px] text-white/85 mt-0.5">Entry</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Login Form Panel -->
+    <main class="lg:col-span-7 ktm-panel rounded-3xl p-6 sm:p-8 flex flex-col justify-center shadow-[0_24px_60px_rgba(0,0,0,0.55)]">
+      <div class="mb-6">
+        <h2 class="text-2xl font-extrabold text-white">System Login</h2>
+        <p class="text-xs text-slate-300/80 mt-1">Enter your registered contact number and password</p>
+      </div>
+
+      <div id="alertBox" class="hidden mb-4 p-3.5 rounded-2xl text-xs font-semibold border"></div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label for="loginContact" class="block text-xs font-bold text-white mb-1.5">Contact Number</label>
+          <input
+            type="tel"
+            id="loginContact"
+            placeholder="e.g. 0771234567"
+            required
+            class="ktm-input w-full rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-400 transition"
+          />
+        </div>
+
+        <div>
+          <label for="loginPassword" class="block text-xs font-bold text-white mb-1.5">Password</label>
+          <div class="relative">
+            <input
+              type="password"
+              id="loginPassword"
+              placeholder="Enter your password"
+              required
+              class="ktm-input w-full rounded-2xl pl-4 pr-16 py-3 text-sm text-white placeholder-slate-400 transition"
+            />
+            <button
+              type="button"
+              onclick="togglePasswordVisibility()"
+              id="togglePwdBtn"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-orange-400 hover:text-orange-300 px-2 py-1 rounded-lg transition cursor-pointer"
+            >
+              Show
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full mt-2 bg-orange-500 hover:bg-orange-400 active:scale-[0.99] text-white font-extrabold py-3.5 rounded-2xl text-sm transition shadow-lg shadow-orange-500/25 cursor-pointer"
+        >
+          Sign In
+        </button>
+      </form>
+
+      <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between text-xs text-slate-300">
+        <span>Don't have an account?</span>
+        <a href="Register.html" class="text-orange-400 hover:text-orange-300 font-extrabold transition">
+          Register Here
+        </a>
+      </div>
+    </main>
+
+  </div>
+
+  <script>
+    const loginForm = document.getElementById('loginForm');
+    const alertBox = document.getElementById('alertBox');
+    const passwordInput = document.getElementById('loginPassword');
+    const togglePwdBtn = document.getElementById('togglePwdBtn');
+
+    function togglePasswordVisibility() {
+      const isPassword = passwordInput.type === 'password';
+      passwordInput.type = isPassword ? 'text' : 'password';
+      togglePwdBtn.textContent = isPassword ? 'Hide' : 'Show';
+    }
+
+    function showAlert(message, type = 'success') {
+      alertBox.className = 'mb-4 p-3.5 rounded-2xl text-xs font-semibold border';
+      if (type === 'success') {
+        alertBox.classList.add('bg-emerald-500/15', 'border-emerald-400/35', 'text-emerald-200');
+      } else {
+        alertBox.classList.add('bg-orange-500/15', 'border-orange-400/40', 'text-orange-200');
+      }
+      alertBox.textContent = message;
+      alertBox.classList.remove('hidden');
+    }
+
+    loginForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const contact = document.getElementById('loginContact').value.replace(/\s+/g, '').trim();
+      const password = passwordInput.value;
+
+      const users = JSON.parse(localStorage.getItem('parkease_users') || '[]');
+      const matchedUser = users.find(
+        (u) =>
+          String(u.contact || '').replace(/\s+/g, '').trim() === contact &&
+          u.password === password
+      );
+
+      if (!matchedUser) {
+        showAlert('Contact Number හෝ Password වැරදියි.', 'error');
+        return;
+      }
+
+      localStorage.setItem('parkflow_current_user', JSON.stringify(matchedUser));
+      showAlert(`Login successful! Redirecting to ${matchedUser.role} dashboard...`, 'success');
+
+      setTimeout(() => {
+        if (matchedUser.role === 'admin') {
+          window.location.href = 'Admin.html';
+        } else {
+          window.location.href = 'User.html';
+        }
+      }, 1000);
+    });
+  </script>
+
+</body>
+</html>

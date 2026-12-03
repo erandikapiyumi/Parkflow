@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ParkFlow — Admin Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(249, 115, 22, 0.14), transparent 36%),
+        radial-gradient(circle at 85% 85%, rgba(100, 125, 118, 0.18), transparent 45%),
+        linear-gradient(160deg, #101816 0%, #1c2825 55%, #0d1312 100%);
+      font-family: Inter, Arial, sans-serif;
+      color: #ffffff;
+    }
+
+    .ktm-panel {
+      background: rgba(31, 43, 40, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(18px);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.45);
+    }
+
+    .ktm-tile {
+      background: rgba(45, 61, 57, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      backdrop-filter: blur(14px);
+    }
+
+    .ktm-bay-free {
+      background: rgba(16, 24, 22, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .ktm-bay-taken {
+      background: rgba(127, 29, 29, 0.24);
+      border: 1px solid rgba(249, 115, 22, 0.45);
+    }
+  </style>
+</head>
+<body class="relative min-h-screen overflow-x-hidden text-white p-4 sm:p-6 lg:p-8">
+
+  <!-- Ambient Orange Glow -->
+  <div class="pointer-events-none fixed -top-24 -left-24 h-80 w-80 rounded-full bg-orange-500/15 blur-3xl"></div>
+  <div class="pointer-events-none fixed bottom-0 right-0 h-80 w-80 rounded-full bg-orange-600/10 blur-3xl"></div>
+
+  <div class="relative z-10 max-w-6xl mx-auto space-y-6">
+
+    <!-- Top Header -->
+    <header class="ktm-panel rounded-3xl px-5 py-4 sm:px-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-2xl bg-orange-500 flex items-center justify-center text-xl text-white font-black shadow-lg shadow-orange-500/25">
+          PF
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold text-white tracking-tight">
+            Park<span class="text-orange-500">Flow</span> Admin
+          </h1>
+          <p class="text-xs text-white/75">Cars in lot, drivers, vehicle models, available, reserved &amp; pending counts</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <a
+          href="User.html"
+          class="text-xs text-white hover:text-orange-300 font-bold border border-white/15 bg-white/10 hover:bg-white/15 px-3.5 py-2 rounded-xl transition"
+        >
+          User View →
+        </a>
+        <button
+          type="button"
+          onclick="resetAllBookings()"
+          class="text-xs text-white hover:text-orange-200 font-extrabold border border-orange-400/45 bg-orange-500 hover:bg-orange-400 px-3.5 py-2 rounded-xl transition cursor-pointer shadow-md shadow-orange-500/20"
+        >
+          Reset All
+        </button>
+      </div>
+    </header>
+
+    <!-- Alert Message -->
+    <div id="alertBox" class="hidden p-3.5 rounded-2xl text-xs font-semibold border"></div>
+
+    <!-- Summary Cards: Available, Reserved, Pending, Cars in Lot -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="ktm-tile p-5 rounded-3xl shadow-lg">
+        <p class="text-xs text-white/80 font-semibold">Available Slots</p>
+        <p id="availableCount" class="text-2xl font-extrabold text-orange-400 mt-1">8</p>
+        <p class="text-[11px] text-white/65 mt-1">Free bays right now</p>
+      </div>
+
+      <div class="ktm-tile p-5 rounded-3xl shadow-lg">
+        <p class="text-xs text-white/80 font-semibold">Reserved Slots</p>
+        <p id="reservedCount" class="text-2xl font-extrabold text-white mt-1">0</p>
+        <p class="text-[11px] text-white/65 mt-1">Occupied / booked bays</p>
+      </div>
+
+      <div class="ktm-tile p-5 rounded-3xl shadow-lg">
+        <p class="text-xs text-white/80 font-semibold">Pending</p>
+        <p id="pendingCount" class="text-2xl font-extrabold text-orange-400 mt-1">0</p>
+        <p class="text-[11px] text-white/65 mt-1">Awaiting arrival / check-in</p>
+      </div>
+
+      <div class="ktm-tile p-5 rounded-3xl shadow-lg">
+        <p class="text-xs text-white/80 font-semibold">Cars in Park</p>
+        <p id="carsInParkCount" class="text-2xl font-extrabold text-white mt-1">0</p>
+        <p class="text-[11px] text-white/65 mt-1">Total active vehicles</p>
+      </div>
+    </section>
+
+    <!-- Live Slot Status Grid -->
+    <section class="ktm-panel p-5 sm:p-6 rounded-3xl">
+      <h2 class="text-base font-extrabold text-white mb-4">Live Slot Overview (A-01 – B-04)</h2>
+      <div id="adminSlotsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5"></div>
+    </section>
+
+    <!-- Cars & Drivers Details Table -->
+    <section class="ktm-panel p-5 sm:p-6 rounded-3xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-base font-extrabold text-white">Cars in Parking Lot — Driver &amp; Vehicle Details</h2>
+          <p class="text-xs text-white/75 mt-0.5">Shows who the driver is, what car/vehicle it is, and current status.</p>
+        </div>
+        <span id="statusSummaryBadge" class="text-xs px-3 py-1.5 rounded-xl bg-[#101816]/90 border border-orange-400/35 text-orange-300 font-mono font-bold">
+          8 Available • 0 Reserved • 0 Pending
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-white/12 text-white/75 text-xs">
+              <th class="py-3 px-3">Slot</th>
+              <th class="py-3 px-3">Driver</th>
+              <th class="py-3 px-3">Car / Vehicle</th>
+              <th class="py-3 px-3">Pass Code</th>
+              <th class="py-3 px-3">Status</th>
+              <th class="py-3 px-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="bookingsTableBody" class="divide-y divide-white/10"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const ALL_SLOTS = ['A-01', 'A-02', 'A-03', 'A-04', 'B-01', 'B-02', 'B-03', 'B-04'];
+    const BOOKINGS_KEY = 'parkflow_bookings';
+
+    const alertBox = document.getElementById('alertBox');
+    const adminSlotsGrid = document.getElementById('adminSlotsGrid');
+    const bookingsTableBody = document.getElementById('bookingsTableBody');
+
+    function showAlert(message, type = 'success') {
+      alertBox.className = 'p-3.5 rounded-2xl text-xs font-semibold border';
+      if (type === 'success') {
+        alertBox.classList.add('bg-emerald-500/15', 'border-emerald-400/35', 'text-emerald-200');
+      } else {
+        alertBox.classList.add('bg-orange-500/15', 'border-orange-400/45', 'text-orange-200');
+      }
+      alertBox.textContent = message;
+      alertBox.classList.remove('hidden');
+    }
+
+    function getBookings() {
+      return JSON.parse(localStorage.getItem(BOOKINGS_KEY) || '[]');
+    }
+
+    function saveBookings(list) {
+      localStorage.setItem(BOOKINGS_KEY, JSON.stringify(list));
+    }
+
+    function getCarLabel(b) {
+      const carModel = b.carModel || b.vehicleType || b.carName || '';
+      const plate = b.vehicleNumber || '';
+      if (carModel && plate) return `${carModel} (${plate})`;
+      return plate || carModel || 'Car';
+    }
+
+    function markAsParked(passCode) {
+      const bookings = getBookings();
+      const updated = bookings.map((b) =>
+        b.passCode === passCode ? { ...b, status: 'Parked' } : b
+      );
+      saveBookings(updated);
+      showAlert(`${passCode} The status was updated to Parked.`, 'success');
+      renderAdminDashboard();
+    }
+
+    function releaseBookingByPass(passCode) {
+      const bookings = getBookings();
+      const target = bookings.find((b) => b.passCode === passCode);
+      const updated = bookings.filter((b) => b.passCode !== passCode);
+      saveBookings(updated);
+      if (target) {
+        showAlert(`${target.slot} (${getCarLabel(target)}) release කරලා Available කරන ලදී.`, 'success');
+      }
+      renderAdminDashboard();
+    }
+
+    function releaseSlotByCode(slotCode) {
+      const bookings = getBookings();
+      const updated = bookings.filter((b) => b.slot !== slotCode);
+      saveBookings(updated);
+      showAlert(`${slotCode} slot was released and marked as Available.`, 'success');
+      renderAdminDashboard();
+    }
+
+    function resetAllBookings() {
+      localStorage.removeItem(BOOKINGS_KEY);
+      showAlert('All bookings have been cleared and slots marked as Available.', 'success');
+      renderAdminDashboard();
+    }
+
+    function renderAdminDashboard() {
+      const bookings = getBookings();
+      const totalBays = ALL_SLOTS.length;
+      const reservedCount = bookings.length;
+      const availableCount = Math.max(0, totalBays - reservedCount);
+      const pendingCount = bookings.filter((b) => (b.status || 'Pending') === 'Pending').length;
+      const carsInParkCount = bookings.length;
+
+      document.getElementById('availableCount').textContent = availableCount;
+      document.getElementById('reservedCount').textContent = reservedCount;
+      document.getElementById('pendingCount').textContent = pendingCount;
+      document.getElementById('carsInParkCount').textContent = carsInParkCount;
+      document.getElementById('statusSummaryBadge').textContent =
+        `${availableCount} Available • ${reservedCount} Reserved • ${pendingCount} Pending`;
+
+      adminSlotsGrid.innerHTML = '';
+      ALL_SLOTS.forEach((slotCode) => {
+        const booking = bookings.find((b) => b.slot === slotCode);
+        const isTaken = Boolean(booking);
+        const statusText = booking ? (booking.status || 'Pending') : 'Available';
+
+        const card = document.createElement('div');
+        card.className = `p-4 rounded-2xl flex flex-col justify-between min-h-[120px] ${
+          isTaken ? 'ktm-bay-taken' : 'ktm-bay-free'
+        }`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-sm font-extrabold text-white">${slotCode}</span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${
+              !isTaken
+                ? 'bg-orange-500/20 text-orange-300'
+                : statusText === 'Parked'
+                  ? 'bg-white/15 text-white'
+                  : 'bg-orange-500 text-white'
+            }">${statusText}</span>
+          </div>
+          ${
+            isTaken
+              ? `<div class="mt-2.5 space-y-1.5">
+                   <p class="text-[11px] font-bold text-orange-300 truncate">${getCarLabel(booking)}</p>
+                   <div class="flex items-center justify-between gap-2">
+                     <span class="text-[11px] text-white/85 truncate">${booking.driverName || 'Driver'}</span>
+                     <button type="button" onclick="releaseSlotByCode('${slotCode}')"
+                       class="text-[11px] font-bold text-white hover:text-orange-200 bg-orange-500/25 border border-orange-400/40 px-2 py-0.5 rounded-lg transition cursor-pointer shrink-0">
+                       Release
+                     </button>
+                   </div>
+                 </div>`
+              : `<p class="text-[11px] text-white/65 mt-3">Available</p>`
+          }
+        `;
+
+        adminSlotsGrid.appendChild(card);
+      });
+
+      bookingsTableBody.innerHTML = '';
+      if (bookings.length === 0) {
+        bookingsTableBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-6 px-3 text-center text-xs text-white/70">
+              දැනට car park එකේ cars කිසිවක් නැහැ. Available: ${availableCount}/${totalBays} • Reserved: 0 • Pending: 0
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      bookings.forEach((b) => {
+        const statusText = b.status || 'Pending';
+        const isPending = statusText === 'Pending';
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-white/[0.04]';
+        tr.innerHTML = `
+          <td class="py-3 px-3 font-extrabold text-white">${b.slot}</td>
+          <td class="py-3 px-3 text-white">${b.driverName || '-'}</td>
+          <td class="py-3 px-3 text-orange-300 font-bold">${getCarLabel(b)}</td>
+          <td class="py-3 px-3 font-mono text-xs text-white font-bold">${b.passCode}</td>
+          <td class="py-3 px-3">
+            <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${
+              statusText === 'Parked'
+                ? 'bg-white/15 border border-white/25 text-white'
+                : 'bg-orange-500/20 border border-orange-400/40 text-orange-300'
+            }">${statusText}</span>
+          </td>
+          <td class="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+            ${
+              isPending
+                ? `<button type="button" onclick="markAsParked('${b.passCode}')"
+                     class="text-xs font-bold text-white hover:text-orange-200 border border-orange-400/40 bg-orange-500/25 px-2.5 py-1.5 rounded-xl transition cursor-pointer">
+                     Mark Parked
+                   </button>`
+                : ''
+            }
+            <button type="button" onclick="releaseBookingByPass('${b.passCode}')"
+              class="text-xs font-bold text-white hover:text-orange-200 border border-white/20 bg-white/10 px-2.5 py-1.5 rounded-xl transition cursor-pointer">
+              Release
+            </button>
+          </td>
+        `;
+        bookingsTableBody.appendChild(tr);
+      });
+    }
+
+    renderAdminDashboard();
+  </script>
+
+</body>
+</html>
